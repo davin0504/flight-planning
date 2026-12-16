@@ -17,6 +17,21 @@ The user guide follows.
 
 Open the app: https://claude.ai/artifact/FE3ydwxLpCX3i3tVcxKdkh (works on phone and desktop; it is private to you until you share it).
 
+## Install as an app on Mac and iPhone
+Both use your Claude sign-in and show the same live flights, revenue and settings.
+
+**Mac**
+1. Open the Claude desktop app and open Flight Planning (the link above).
+2. Click **Install on desktop** under the 3D aircraft, or choose **Install as app** in the artifact's "…" menu. Click **Install** when Claude asks.
+3. Open **Flight Planning** from Launchpad. To keep it in the Dock, right-click its Dock icon and choose **Options → Keep in Dock**.
+
+**iPhone or iPad**
+1. Install the **Claude** app from the App Store and sign in with the same account.
+2. Scan `open-on-iphone.png` with the iPhone camera, or open the link above, and choose to open it in Claude.
+3. Optional, for a Home Screen icon: open the link in **Safari**, sign in to Claude, tap **Share → Add to Home Screen**, name it Flight Planning, and tap **Add**.
+
+Uploading files, adding revenue and the Copy report text button all work on the phone. Saving the PDF on iPhone opens the share sheet, where you can choose Save to Files.
+
 ## 1. One-time setup
 1. Scroll to **Aircraft and report settings**.
 2. Check the **payload capacity** (default 21,000 kg).

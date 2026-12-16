@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flight Planning</title>
-<meta name="claude:search" content="A cargo capacity tracker for a 737-800 freighter that shows how much of each flight's payload is booked versus unsold, by weight and volume, as percentages, with each flight's revenue (entered by the team), cost and margin in MYR what the unsold space is worth, and a suggested floor and target sell rate per kg. Upload a booking spreadsheet or add flights by hand, then see the flights with space left to sell and download a PDF unsold-space report. Looks like a clean black, white and red timetable with a rotating 3D freighter whose cargo hold fills with booked space. Also known as a load factor dashboard or cargo space utilisation tool.">
+<meta name="claude:search" content="A cargo capacity tracker for a 737-800 freighter that shows how much of each flight's payload is booked versus unsold, by weight and volume, as percentages, with each flight's revenue (entered by the team), cost and margin in MYR what the unsold space is worth, and a suggested floor and target sell rate per kg. Upload a booking spreadsheet or add flights by hand, then see the flights with space left to sell and download a PDF unsold-space report. Looks like a clean black, white and red timetable with a rotating 3D freighter whose cargo hold fills with booked space. Can be installed as a desktop app. Also known as a load factor dashboard or cargo space utilisation tool.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
 <style>
@@ -139,6 +140,7 @@ footer{font-size:14px;color:var(--mut)}
     <button id="bAdd">Add flight</button>
     <button class="red" id="bPdf">Download report (PDF)</button>
     <button class="ghost" id="bCopy">Copy report text</button>
+    <button class="ghost" id="bInstall" hidden>Install on desktop</button>
     <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
   </div>
   <p class="note" id="fileNote">Upload an Excel (.xlsx) or CSV booking export. Nothing is saved until you check the preview and confirm.</p>
@@ -680,6 +682,31 @@ $('#sform').onsubmit=e=>{e.preventDefault();saveSettings()};
 $('#file').onchange=e=>{const f=e.target.files[0];if(f)importFile(f)};
 $('#q').oninput=e=>{q=e.target.value;render()};
 
+/* ---------- desktop app ---------- */
+function appIcon(){
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  x.fillStyle='#0b0b0b';x.fillRect(0,0,256,256);x.fillStyle='#e4002b';x.fillRect(0,0,256,22);
+  x.fillStyle='#ffffff';x.beginPath();x.moveTo(40,140);x.lineTo(196,140);x.quadraticCurveTo(232,140,236,152);x.quadraticCurveTo(232,164,196,164);x.lineTo(56,164);x.quadraticCurveTo(44,164,40,156);x.closePath();x.fill();
+  x.beginPath();x.moveTo(46,142);x.lineTo(30,92);x.lineTo(52,92);x.lineTo(82,142);x.fill();
+  x.beginPath();x.moveTo(110,152);x.lineTo(150,152);x.lineTo(118,214);x.lineTo(98,214);x.fill();
+  x.beginPath();x.moveTo(110,148);x.lineTo(150,148);x.lineTo(124,104);x.lineTo(106,104);x.fill();
+  x.fillStyle='#e4002b';x.fillRect(64,146,96,12);
+  return c.toDataURL('image/png');
+}
+async function initDesktop(){
+  let dk=null;try{dk=await claude.use('desktop')}catch(e){}
+  if(!dk)return;
+  if(dk.app?.dock){dk.app.dock.setIcon(appIcon()).catch(()=>{});return}
+  const b=$('#bInstall');
+  const offer=async st=>{
+    if(st==='opened'||st==='cancelled')return;
+    const open=st==='installed'&&dk.install.open;
+    if(open||st==='available'){b.hidden=false;b.textContent=open?'Open desktop app':'Install on desktop';b.onclick=()=>dk.install[open?'open':'request']().then(r=>{if(r==='installed')toast('Installing Flight Planning as a desktop app');if(r==='failed')toast('Could not install. Try Install as app from the artifact menu.');offer(r)},()=>toast('Could not install here.'))}
+    else b.hidden=true;
+  };
+  try{offer(await dk.install.state())}catch(e){}
+}
+
 /* ---------- boot ---------- */
 function local(){F=lget(LK,[]);S={...DEF,...lget(LS,{})};ready=true;status('Saved on this device only');fillSettings();render()}
 init3D();fillSettings();render();
@@ -687,6 +714,7 @@ if(!window.claude?.use){local()}
 else{
   const slow=setTimeout(()=>status('Still connecting to saved data…'),10000);
   claude.use('downloads').then(d=>{downloads=d}).catch(()=>{});
+  initDesktop();
   claude.use('db').then(d=>{
     if(!d){clearTimeout(slow);return local()}
     db=d;

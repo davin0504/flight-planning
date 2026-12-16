@@ -5,7 +5,7 @@
 
 Open the app: https://claude.ai/artifact/FE3ydwxLpCX3i3tVcxKdkh (works on phone and desktop; it is private to you until you share it).
 
-## Install as an app on Mac and iPhone
+## Install as an app on Mac, iPhone and Android
 Both use your Claude sign-in and show the same live flights, revenue and settings.
 
 **Mac**
@@ -17,6 +17,13 @@ Both use your Claude sign-in and show the same live flights, revenue and setting
 1. Install the **Claude** app from the App Store and sign in with the same account.
 2. Scan `open-on-iphone.png` with the iPhone camera, or open the link above, and choose to open it in Claude.
 3. Optional, for a Home Screen icon: open the link in **Safari**, sign in to Claude, tap **Share → Add to Home Screen**, name it Flight Planning, and tap **Add**.
+
+**Android phone or tablet**
+1. Install the **Claude** app from Google Play and sign in with the same account.
+2. Scan `open-on-iphone.png` with the camera (it works on any phone), or open the link above, and choose to open it in Claude.
+3. Optional, for a Home Screen icon: open the link in **Chrome**, sign in to Claude, tap the **⋮** menu, then **Add to Home screen** (or **Install app**), and confirm.
+
+Some versions of the Claude Android app cannot save files. If **Download report (PDF)** says so, open Flight Planning in Chrome to save the PDF, or use **Copy report text**.
 
 Uploading files, adding revenue and the Copy report text button all work on the phone. Saving the PDF on iPhone opens the share sheet, where you can choose Save to Files.
 

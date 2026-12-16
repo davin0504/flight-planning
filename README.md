@@ -2,7 +2,7 @@
 
 A phone-friendly cargo capacity app for a 737-800 Freighter (21,000 kg payload). It shows used vs unused capacity, each flight's revenue, cost and margin in MYR, and the red **target rate per kg** the remaining space must sell at to reach your target margin.
 
-- **Live app:** https://claude.ai/artifact/FE3ydwxLpCX3i3tVcxKdkh (private to the owner unless shared)
+- **Live app:** https://claude.ai/artifact/FE3ydwxLpCX3i3tVcxKdkh
 - **App code:** `index.html`, a single page with no build step
 - **Daily report:** `daily/report.js` builds the PDF. Run `cd daily && npm install` once, then `node report.js data.json`
 - **Test data:** `sample-bookings.csv` (TST flights, not real bookings) and `test-run/`

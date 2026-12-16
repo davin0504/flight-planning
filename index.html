@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight Planning</title>
+<meta name="claude:search" content="A cargo capacity tracker for a 737-800 freighter that shows how much of each flight's payload is booked versus unsold, by weight and volume, as percentages, with each flight's revenue (entered by the team), cost and margin in MYR what the unsold space is worth, and a suggested floor and target sell rate per kg. Upload a booking spreadsheet or add flights by hand, then see the flights with space left to sell and download a PDF unsold-space report. Looks like a clean black, white and red timetable with a rotating 3D freighter whose cargo hold fills with booked space. Also known as a load factor dashboard or cargo space utilisation tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#0b0b0b,#f2f2f2);--mut:light-dark(#5f5f5f,#a3a3a3);--line:light-dark(#e3e3e3,#2b2b2b);--soft:light-dark(#f3f3f3,#191919);--red:#e4002b;--ok:light-dark(#0b0b0b,#f2f2f2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{border-top:10px solid var(--ink);padding-bottom:0}
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0;letter-spacing:-.01em}
+.sub{color:var(--mut);margin:4px 0 0}
+#status{font-size:14px;color:var(--mut)}
+h2{font-stretch:112%;font-weight:800;font-size:clamp(22px,2.6vw,30px);line-height:1.1;margin:0 0 6px}
+.lead{font-stretch:112%;font-weight:800;font-size:clamp(26px,3.6vw,42px);line-height:1.08;margin:18px 0 6px;max-width:26ch}
+.lead em{font-style:normal;color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
+button,.btn{font:inherit;font-size:16px;min-height:44px;padding:9px 16px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg)}
+button.red{background:var(--red);border-color:var(--red);color:#fff}
+button.ghost{border-color:var(--line)}
+button.sm{min-height:44px;padding:6px 12px;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(16px,4vw,56px);align-items:end;margin-top:8px}
+.plane{width:100%;height:auto;display:block}
+.p3{width:100%;aspect-ratio:640/280;touch-action:pan-y;cursor:grab;position:relative}.p3:active{cursor:grabbing}.p3 canvas{display:block;width:100%;height:100%}
+.nums{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-top:4px solid var(--ink)}
+.nums div{padding:10px 0 0}
+.big{font-stretch:112%;font-weight:800;font-size:clamp(46px,8vw,96px);line-height:.95;font-variant-numeric:tabular-nums}
+.big.r{color:var(--red)}
+.cap{font-size:14px;color:var(--mut)}
+.kg{font-weight:600;font-variant-numeric:tabular-nums}
+.mg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px 18px;border-top:2px solid var(--ink);margin-top:14px;padding-top:10px}
+.mg b{display:block;font-stretch:112%;font-weight:800;font-size:clamp(20px,2.4vw,28px);line-height:1.1;font-variant-numeric:tabular-nums}
+.mg b.r,.loss{color:var(--red)}
+.mg small{font-size:14px;font-weight:600;color:var(--mut)}
+.tgt{color:var(--red);font-weight:700;margin:12px 0 0;font-size:17px}.tgt b{font-stretch:112%;font-weight:800;font-size:clamp(24px,3vw,34px);display:block;line-height:1.1}
+.tr{color:var(--red);font-stretch:112%;font-weight:800;font-size:24px;font-variant-numeric:tabular-nums}
+.acts{display:flex;flex-wrap:wrap;gap:10px;padding-top:22px}
+.note{font-size:14px;color:var(--mut);margin:10px 0 0}
+section.band{border-top:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;margin-top:16px}
+.card{border:2px solid var(--ink);padding:14px 16px;background:var(--bg)}
+.card .hd{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.fl{font-stretch:112%;font-weight:800;font-size:22px}
+.dt{color:var(--mut);font-size:14px}
+.bar{height:14px;background:var(--soft);position:relative;margin:8px 0 2px;border:1px solid var(--line)}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--red)}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.free{font-weight:700;color:var(--red);font-variant-numeric:tabular-nums}
+.flag{display:inline-block;font-size:13px;font-weight:700;color:#fff;background:var(--red);padding:1px 7px;margin-top:6px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:0;width:100%}
+input:focus{border-color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin-top:14px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-size:14px;color:var(--mut);font-weight:600;border-bottom:3px solid var(--ink);padding:8px 8px}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:middle}
+td.n,th.n{text-align:right}
+td .mini{display:inline-block;width:60px;height:8px;background:var(--soft);vertical-align:middle;margin-right:6px;position:relative;border:1px solid var(--line)}
+td .mini i{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:14px;margin-top:14px}
+label{display:block;font-size:14px;font-weight:600}
+label small{display:block;font-weight:400;color:var(--mut)}
+.empty{border:2px dashed var(--line);padding:28px 20px;text-align:center;margin-top:16px}
+dialog{border:3px solid var(--ink);padding:0;max-width:min(760px,94vw);width:100%;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.dh{padding:18px 20px 0}.db{padding:8px 20px;max-height:60vh;overflow:auto}.df{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;padding:14px 20px 18px}
+.err{color:var(--red);font-weight:600;font-size:14px}
+.warn{font-size:14px}
+.pill{font-size:13px;font-weight:700;padding:1px 7px;border:1.5px solid currentColor;white-space:nowrap}
+.pill.bad{color:var(--red)}
+#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;display:none;gap:12px;align-items:center;z-index:20;max-width:92vw}
+#toast button{border-color:var(--bg);background:transparent;color:var(--bg);min-height:36px;padding:4px 10px}
+textarea{width:100%;min-height:220px;font:14px/1.45 ui-monospace,Menlo,monospace;padding:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+footer{font-size:14px;color:var(--mut)}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td.n{text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.bar i,#pfill{transition:width .4s ease}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div><h1>Flight Planning</h1><p class="sub" id="acft">737-800 Freighter · 21,000 kg payload per flight</p></div>
+    <div id="status">Loading saved flights…</div>
+  </div>
+  <div class="chips" role="group" aria-label="Period">
+    <button class="chip sm" data-p="next" aria-pressed="true" id="p-next">Next 7 days</button>
+    <button class="chip sm" data-p="30" aria-pressed="false" id="p-30">Next 30 days</button>
+    <button class="chip sm" data-p="past" aria-pressed="false" id="p-past">Last 30 days</button>
+    <button class="chip sm" data-p="all" aria-pressed="false" id="p-all">All flights</button>
+  </div>
+  <p class="lead" id="lead">Working out how much space is still for sale…</p>
+  <p class="sub" id="leadsub"></p>
+  <div class="hero">
+    <div class="p3" id="p3" hidden role="img" aria-label="3D freighter showing booked and unsold cargo space"></div>
+    <svg class="plane" id="plane" viewBox="0 0 640 170" role="img" aria-label="Fuselage gauge showing used versus unused capacity">
+      <defs>
+        <clipPath id="hull"><path d="M70 62 L540 62 C585 62 618 78 630 98 C618 116 590 126 548 126 L70 126 C52 126 40 116 34 104 L18 84 C14 76 18 70 28 68 L60 64 Z"/></clipPath>
+        <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="var(--bg)"/><rect width="3" height="8" fill="var(--red)" opacity=".55"/></pattern>
+      </defs>
+      <path d="M26 68 L8 14 L40 14 L92 64 Z" fill="var(--ink)"/>
+      <g clip-path="url(#hull)">
+        <rect x="0" y="40" width="640" height="100" fill="url(#hatch)"/>
+        <rect id="pfill" x="0" y="40" width="0" height="100" fill="var(--ink)"/>
+      </g>
+      <path d="M70 62 L540 62 C585 62 618 78 630 98 C618 116 590 126 548 126 L70 126 C52 126 40 116 34 104 L18 84 C14 76 18 70 28 68 L60 64 Z" fill="none" stroke="var(--ink)" stroke-width="3"/>
+      <path d="M250 112 L330 112 L392 160 L360 160 Z" fill="var(--ink)" opacity=".85"/>
+      <path d="M560 74 L600 74 C608 78 612 84 614 90 L566 90 Z" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>
+      <rect x="150" y="58" width="80" height="4" fill="var(--red)"/>
+      <text x="152" y="52" font-size="13" fill="var(--mut)" font-family="Archivo,sans-serif">Main deck cargo door</text>
+    </svg>
+    <div>
+      <div class="nums">
+        <div><div class="big" id="usedPct">–</div><div class="cap">Utilised</div><div class="kg" id="usedKg"></div></div>
+        <div><div class="big r" id="freePct">–</div><div class="cap">Unutilised, available to sell</div><div class="kg" id="freeKg"></div></div>
+      </div>
+      <p class="note" id="volLine"></p>
+      <div class="mg" id="money"></div>
+      <p class="tgt" id="tgtLine"></p>
+      <p class="note" id="moneyNote"></p>
+    </div>
+  </div>
+  <div class="acts">
+    <button class="pri" id="bUpload">Upload bookings</button>
+    <button id="bAdd">Add flight</button>
+    <button class="red" id="bPdf">Download report (PDF)</button>
+    <button class="ghost" id="bCopy">Copy report text</button>
+    <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+  </div>
+  <p class="note" id="fileNote">Upload an Excel (.xlsx) or CSV booking export. Nothing is saved until you check the preview and confirm.</p>
+</div></header>
+
+<section class="band" id="sell"><div class="wrap">
+  <h2 id="sellH">Space to sell</h2>
+  <p class="sub" id="sellSub"></p>
+  <div id="cards"></div>
+</div></section>
+
+<section class="band" id="flights"><div class="wrap">
+  <div class="tools">
+    <h2>All flights in this period</h2>
+    <div style="flex:1 1 220px;max-width:340px"><label for="q" class="sr" style="position:absolute;left:-9999px">Search flights</label><input id="q" type="search" placeholder="Search flight, route or date"></div>
+  </div>
+  <div id="table"></div>
+</div></section>
+
+<section class="band" id="settings"><div class="wrap">
+  <h2>Aircraft and report settings</h2>
+  <p class="sub">A flight counts as full when either its weight or its volume limit is reached, whichever comes first.</p>
+  <form id="sform" class="form" novalidate>
+    <label for="sCapKg">Payload capacity per flight (kg)<small>Default 21,000 kg. Override single flights in their edit form.</small><input id="sCapKg" type="number" inputmode="numeric" min="1" step="1"></label>
+    <label for="sCapM3">Usable volume per flight (m³)<small>Leave blank to track weight only.</small><input id="sCapM3" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Not set"></label>
+    <label for="sTarget">Fill target (%)<small>Flights below this go on the space-to-sell list.</small><input id="sTarget" type="number" inputmode="numeric" min="1" max="100" step="1"></label>
+    <label for="sCost">Default cost per flight (MYR)<small>Applied to every flight unless that flight has its own cost. Standard: MYR 75,000.</small><input id="sCost" type="number" inputmode="decimal" min="0" step="1" placeholder="Not set"></label>
+    <label for="sRate">Fallback sell rate (MYR per kg)<small>Values unsold space on flights with no revenue yet. Blank = not valued.</small><input id="sRate" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Not set"></label>
+    <label for="sTm">Target margin (%)<small>Used to suggest sell rates. Margin = (revenue − cost) ÷ revenue.</small><input id="sTm" type="number" inputmode="decimal" min="0" max="95" step="0.5"></label>
+    <label for="sSell">Expected to sell (% of free space)<small>100 = rates assume all free space sells. Lower = higher rates needed.</small><input id="sSell" type="number" inputmode="numeric" min="1" max="100" step="1"></label>
+    <label for="sHorizon">Report window (days ahead)<small>Used by the daily report and “Next 7 days”.</small><input id="sHorizon" type="number" inputmode="numeric" min="1" max="60" step="1"></label>
+  </form>
+  <div class="acts"><button class="pri" id="bSave">Save settings</button><button class="ghost" id="bTpl">Download blank template (CSV)</button></div>
+</div></section>
+
+<footer class="band"><div class="wrap">Figures are only as accurate as the booking data entered. Capacity used is booked weight and volume, not actual loaded weight; confirm final payload with load control.</div></footer>
+
+<dialog id="dlg"><div class="dh"><h2 id="dT"></h2></div><div class="db" id="dB"></div><div class="df" id="dF"></div></dialog>
+<div id="toast" role="status"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const toD=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(s,n)=>{const d=toD(s);d.setDate(d.getDate()+n);return ymd(d)};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const fD=s=>{const d=toD(s);return `${DOW[d.getDay()]} ${pad(d.getDate())} ${MON[d.getMonth()]} ${d.getFullYear()}`};
+const n0=v=>Math.round(v).toLocaleString('en-GB');
+const n1=v=>(Math.round(v*10)/10).toLocaleString('en-GB');
+const pc=v=>Math.round(v)+'%';
+const DEF={capKg:21000,capM3:null,target:80,horizon:7,cur:'MYR',defCost:75000,fbRate:null,tm:15,sell:100};
+const has=v=>v!=null&&v!==''&&!isNaN(+v);
+const RM=v=>v==null?'–':(v<0?'-':'')+'MYR '+n0(Math.abs(v));
+const pm=v=>(Math.round(v*10)/10).toFixed(1)+'%';
+const RMr=v=>'MYR '+(Math.round(v*100)/100).toFixed(2);
+const LK='su-flights',LS='su-settings';
+const lget=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const lset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let S={...DEF},F=[],db=null,ready=false,period='next',q='',downloads=null,lastDel=null;
+
+/* ---------- storage ---------- */
+const idOf=f=>(f.flight+'_'+f.date).replace(/[^A-Za-z0-9_-]/g,'');
+async function putFlight(f){
+  f.updated=new Date().toISOString();
+  F=F.filter(x=>x.id!==f.id).concat(f);
+  if(db) await db.doc('flights/'+f.id).set(f); else lset(LK,F);
+}
+async function delFlight(id){
+  F=F.filter(x=>x.id!==id);
+  if(db) await db.doc('flights/'+id).delete(); else lset(LK,F);
+}
+async function putSettings(){ if(db) await db.doc('settings/main').set(S); else lset(LS,S); }
+function status(t){$('#status').textContent=t}
+
+/* ---------- maths ---------- */
+function M(f){
+  const ck=+f.capKg||S.capKg, cv=+S.capM3||null;
+  const pk=f.kg/ck*100, pv=(cv&&f.m3!=null&&f.m3!=='')?f.m3/cv*100:null;
+  const freeKg=Math.max(0,ck-f.kg);
+  const rev=has(f.revenue)?+f.revenue:null;
+  const ownCost=has(f.cost),cost=ownCost?+f.cost:has(S.defCost)?+S.defCost:null;
+  const mg=rev!=null&&cost!=null?rev-cost:null,mgp=mg!=null&&rev>0?mg/rev*100:null;
+  const yl=rev!=null&&f.kg>0?rev/f.kg:null,ur=yl??(has(S.fbRate)?+S.fbRate:null);
+  const stake=ur!=null?freeKg*ur:null;
+  const tm=has(S.tm)?+S.tm:15,sp=has(S.sell)?+S.sell:100,sellKg=freeKg*sp/100;let px=null;
+  if(rev!=null&&cost!=null&&sellKg>=1){const tgt=tm<100?cost/(1-tm/100):Infinity,be=Math.max(0,(cost-rev)/sellKg),tr=Math.max(0,(tgt-rev)/sellKg);
+    px={be,tr,sellKg,tm,met:rev>=tgt,sug:yl!=null?Math.max(tr,yl):tr,hi:yl!=null&&tr>yl*1.3,beHi:yl!=null&&be>yl*1.3,low:yl!=null&&tr<yl*0.95}}
+  return {px,rev,cost,ownCost,mg,mgp,yl,ur,stake,fbUsed:yl==null&&ur!=null,ck,cv,pk,pv,fill:Math.max(pk,pv??0),freeKg,freeM3:pv!=null?Math.max(0,cv-f.m3):null,lim:pv!=null&&pv>pk?'volume':'weight',over:pk>100||(pv??0)>100};
+}
+function inPeriod(f){
+  const t=ymd(new Date());
+  if(period==='next') return f.date>=t&&f.date<addD(t,S.horizon);
+  if(period==='30') return f.date>=t&&f.date<addD(t,30);
+  if(period==='past') return f.date<t&&f.date>=addD(t,-30);
+  return true;
+}
+const sorted=a=>a.slice().sort((x,y)=>x.date.localeCompare(y.date)||x.flight.localeCompare(y.flight));
+function summary(list){
+  let tR=0,tC=0,tK=0,cap=0,kg=0,vc=0,vu=0,vn=0,rev=0,rn=0,cost=0,cn=0,mr=0,mc=0,mn=0,stake=0,sn=0,fb=false;
+  for(const f of list){const m=M(f);cap+=m.ck;kg+=Math.min(+f.kg,m.ck);if(m.pv!=null){vc+=m.cv;vu+=Math.min(+f.m3,m.cv);vn++}
+    if(m.rev!=null){rev+=m.rev;rn++}if(m.cost!=null){cost+=m.cost;cn++}if(m.mg!=null){mr+=m.rev;mc+=m.cost;mn++}if(m.stake!=null&&m.freeKg>0){stake+=m.stake;sn++;if(m.fbUsed)fb=true}
+    if(m.rev!=null&&m.cost!=null){tR+=m.rev;tC+=m.cost;tK+=m.px?m.px.sellKg:0}}
+  const tmv=has(S.tm)?+S.tm:15,tNeed=tC/(1-tmv/100)-tR,tRate=tNeed>0&&tK>=1?tNeed/tK:null,beNeed=tC-tR,beRate=beNeed>0&&tK>=1?beNeed/tK:null;
+  const below=list.filter(f=>M(f).fill<S.target);
+  return {n:list.length,cap,kg,free:cap-kg,pct:cap?kg/cap*100:0,vc,vu,vn,rev,rn,cost,cn,mr,mc,mg:mr-mc,mgp:mr>0?(mr-mc)/mr*100:null,mn,tR,tC,tK,tmv,tNeed,tRate,beRate,stake,sn,fb,below,over:list.filter(f=>M(f).over)};
+}
+function periodLabel(){
+  const t=ymd(new Date());
+  if(period==='next') return `next ${S.horizon} days (${fD(t)} to ${fD(addD(t,S.horizon-1))})`;
+  if(period==='30') return `next 30 days (${fD(t)} to ${fD(addD(t,29))})`;
+  if(period==='past') return `last 30 days (${fD(addD(t,-30))} to ${fD(addD(t,-1))})`;
+  return 'all recorded flights';
+}
+
+/* ---------- render ---------- */
+function render(){
+  $('#acft').textContent=`737-800 Freighter · ${n0(S.capKg)} kg payload per flight`+(S.capM3?` · ${n1(S.capM3)} m³ usable volume`:'');
+  document.querySelectorAll('.chip').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.p===period);if(b.dataset.p==='next')b.textContent=`Next ${S.horizon} days`});
+  if(!ready){return}
+  const list=sorted(F.filter(inPeriod)),s=summary(list);
+  if(!F.length){
+    $('#lead').textContent='No flights yet. Add your bookings to see unsold space.';
+    $('#leadsub').textContent='';
+  } else if(!s.n){
+    $('#lead').textContent='No flights in this period.';
+    $('#leadsub').textContent=`Showing ${periodLabel()}. Pick another period above.`;
+  } else {
+    $('#lead').innerHTML=`<em>${esc(pc(100-s.pct))}</em> of capacity is still unsold`;
+    $('#leadsub').textContent=`${n0(s.free)} kg free across ${s.n} flight${s.n>1?'s':''}, ${periodLabel()}. ${s.below.length} below the ${S.target}% fill target.`+(s.over.length?` ${s.over.length} overbooked: check ${s.over.map(f=>f.flight).join(', ')}.`:'');
+  }
+  const p=s.n?s.pct:0;
+  $('#pfill').setAttribute('width',Math.max(0,Math.min(100,p))/100*640);
+  if(P3)P3.update(p);
+  $('#usedPct').textContent=s.n?pc(s.pct):'–';
+  $('#freePct').textContent=s.n?pc(100-s.pct):'–';
+  $('#usedKg').textContent=s.n?`${n0(s.kg)} of ${n0(s.cap)} kg`:'';
+  $('#freeKg').textContent=s.n?`${n0(s.free)} kg`:'';
+  $('#volLine').textContent=!S.capM3?'Volume not tracked yet: add your usable volume in settings below.':s.vn?`Volume: ${n1(s.vu)} of ${n1(s.vc)} m³ used (${pc(s.vu/s.vc*100)}), ${n1(s.vc-s.vu)} m³ free, on the ${s.vn} flight${s.vn>1?'s':''} with a volume figure.`:'No volume figures in this period.';
+  const mny=s.rn||s.cn;
+  $('#money').innerHTML=!s.n?'':!mny?'':`<div><small>Revenue</small><b>${esc(RM(s.rev))}</b></div><div><small>Cost</small><b>${esc(RM(s.cost))}</b></div><div><small>Margin${s.mgp!=null?' '+esc(pm(s.mgp)):''}</small><b class="${s.mg<0?'r':''}">${s.mn?esc(RM(s.mg)):'–'}</b></div><div><small>Unsold space worth</small><b class="r">${s.sn?'~'+esc(RM(s.stake)):'–'}</b></div>`;
+  $('#tgtLine').innerHTML=!s.n||!(s.tR||s.tC)?'':s.tNeed<=0?`Target ${esc(s.tmv)}% margin already reached on the flights with revenue and cost. Every extra kg is profit.`:s.tRate==null?`Target ${esc(s.tmv)}% margin needs ${esc(RM(s.tNeed))} more, but there is no balance space left on those flights.`:`Target rate for the balance ${esc(n0(s.tK))} kg<b>${esc(RMr(s.tRate))}/kg</b><span style="color:var(--mut);font-weight:600;font-size:14px">Brings these flights to ${esc(s.tmv)}% margin (${esc(RM(s.tNeed))} more revenue needed).${s.beRate!=null?` Break-even: ${esc(RMr(s.beRate))}/kg.`:' Cost is already covered.'}</span>`;
+  $('#moneyNote').textContent=!s.n?'':!mny?'Add each flight\'s revenue and cost (Add revenue on a flight, Edit, or upload) to see margin and what the unsold space is worth.':`Revenue on ${s.rn} of ${s.n} flights, cost on ${s.cn}. Margin counts only the ${s.mn} flight${s.mn===1?'':'s'} with both. Unsold space is valued at each flight's own MYR per kg${s.fb?', or your fallback rate where a flight has no revenue':''}.`+(s.n-s.rn?` ${s.n-s.rn} flight${s.n-s.rn>1?'s':''} still need${s.n-s.rn>1?'':'s'} revenue.`:'');
+  // cards
+  $('#sellSub').textContent=s.n?`Flights in the ${periodLabel()} below ${S.target}% full, soonest first. The red mark is your target.`:'';
+  if(!F.length){
+    $('#cards').innerHTML=`<div class="empty"><p><strong>Start with your booking export or one flight.</strong></p><div class="acts" style="justify-content:center"><button class="pri" data-a="upload">Upload bookings</button><button data-a="add">Add flight</button><button class="ghost" data-a="sample">Load sample flights</button></div><p class="note">Sample flights are test data marked TST and can be deleted afterwards.</p></div>`;
+  } else if(!s.below.length){
+    $('#cards').innerHTML=`<div class="empty">${s.n?`Every flight in this period is at or above ${S.target}% full.`:'Nothing to show for this period.'}</div>`;
+  } else {
+    $('#cards').innerHTML='<div class="grid">'+s.below.map(card).join('')+'</div>';
+  }
+  // table
+  const qq=q.trim().toLowerCase();
+  const rows=list.filter(f=>!qq||[f.flight,f.route,f.date,fD(f.date),f.note].join(' ').toLowerCase().includes(qq));
+  $('#table').innerHTML=!list.length?'':!rows.length?'<p class="note">No flight matches that search.</p>':
+  `<table class="stack"><thead><tr><th>Flight</th><th>Date</th><th>Route</th><th class="n">Booked kg</th><th class="n">Free kg</th>${S.capM3?'<th class="n">Free m³</th>':''}<th>Fill</th><th class="n">Revenue</th><th class="n">Margin</th><th class="n">Target /kg</th><th></th></tr></thead><tbody>`+
+  rows.map(f=>{const m=M(f);return `<tr><td><strong>${esc(f.flight)}</strong></td><td>${esc(fD(f.date))}</td><td>${esc(f.route||'–')}</td><td class="n">${esc(n0(f.kg))}</td><td class="n">${esc(n0(m.freeKg))}</td>${S.capM3?`<td class="n">${m.freeM3!=null?esc(n1(m.freeM3)):'–'}</td>`:''}<td><span class="mini"><i style="width:${Math.min(100,m.fill)}%"></i></span>${esc(pc(m.fill))}${m.lim==='volume'?' vol':''}${m.over?' <span class="pill bad">Over</span>':''}</td><td class="n">${m.rev!=null?esc(RM(m.rev)):`<button class="sm" data-m="${esc(f.id)}">Add revenue</button>`}</td><td class="n${m.mg<0?' loss':''}">${m.mg!=null?esc(RM(m.mg))+(m.mgp!=null?' ('+esc(pm(m.mgp))+')':''):'–'}</td><td class="n">${m.px?`<span style="color:var(--red);font-weight:800">${m.px.met?'Met':esc(RMr(m.px.tr))}</span><br><small>floor ${m.px.be>0?esc(RMr(m.px.be)):'covered'}</small>`:'–'}</td><td><button class="sm ghost" data-e="${esc(f.id)}">Edit</button> <button class="sm ghost" data-d="${esc(f.id)}">Delete</button></td></tr>`}).join('')+'</tbody></table>';
+}
+function pxAdvice(m){const p=m.px,yl=m.yl;if(!p)return'';
+  if(p.met)return `Already above ${p.tm}% margin. Every extra kg is profit: hold your average ${RMr(yl)}/kg, or discount to win volume.`;
+  if(p.beHi)return `Even break-even needs ${pc((p.be/yl-1)*100)} more than your current average ${RMr(yl)}/kg. Price alone is unlikely to cover cost; push volume or review cost.`;
+  if(yl!=null&&p.tr>yl*1.02)return `Needs ${pc((p.tr/yl-1)*100)} more than your current average ${RMr(yl)}/kg${p.hi?': ambitious':''}. Anything above the floor still cuts the loss.`;
+  return `Quote your current average ${RMr(yl)}/kg. To win cargo you can go down to ${RMr(p.tr)}/kg and still make ${p.tm}%${p.be>0?`, or ${RMr(p.be)}/kg to break even`:'. Cost is already covered, so any rate adds profit'}.`}
+function pxBlock(m){
+  if(m.freeKg<1)return'';
+  if(m.rev==null)return '<p class="note">Add revenue to get a suggested sell rate.</p>';
+  if(!m.px)return '<p class="note">Add cost to get a suggested sell rate.</p>';
+  const p=m.px;
+  return `<div style="border-top:2px solid var(--ink);margin-top:10px;padding-top:8px"><div class="row" style="align-items:baseline"><span>Target rate, balance ${esc(n0(p.sellKg))} kg<br><small style="color:var(--mut)">for ${esc(p.tm)}% margin</small></span><span class="tr">${p.met?'Target met':esc(RMr(p.tr))+'/kg'}</span></div>
+  <div class="row"><span>Floor (break-even)</span><strong>${p.be>0?esc(RMr(p.be))+'/kg':'Cost covered'}</strong></div>
+  <div class="row"><span>Suggested quote</span><strong>${p.sug!=null?esc(RMr(p.sug))+'/kg':'–'}</strong></div>
+  <p class="note" style="margin-top:4px">${esc(pxAdvice(m))}${p.sellKg<m.freeKg-0.5?` Based on selling ${esc(n0(p.sellKg))} of ${esc(n0(m.freeKg))} kg free.`:''}</p></div>`}
+function card(f){
+  const m=M(f);
+  return `<div class="card"><div class="hd"><span class="fl">${esc(f.flight)}</span><span class="dt">${esc(fD(f.date))}</span></div>
+  <div class="row"><span>${esc(f.route||'Route not set')}</span><span>${esc(pc(m.fill))} full${m.lim==='volume'?' by volume':''}</span></div>
+  <div class="bar" aria-label="Weight fill ${esc(pc(m.pk))}"><i style="width:${Math.min(100,m.pk)}%"></i><b style="left:${S.target}%"></b></div>
+  <div class="row"><span>Weight ${esc(n0(f.kg))} / ${esc(n0(m.ck))} kg</span><span class="free">${esc(n0(m.freeKg))} kg free</span></div>
+  ${m.pv!=null?`<div class="bar" aria-label="Volume fill ${esc(pc(m.pv))}"><i style="width:${Math.min(100,m.pv)}%"></i><b style="left:${S.target}%"></b></div><div class="row"><span>Volume ${esc(n1(f.m3))} / ${esc(n1(m.cv))} m³</span><span class="free">${esc(n1(m.freeM3))} m³ free</span></div>`:''}
+  <div class="row" style="margin-top:8px"><span>Revenue ${esc(RM(m.rev))}${m.yl!=null?' · '+esc(RMr(m.yl))+'/kg':''}</span><span>Cost ${esc(RM(m.cost))}${m.cost!=null&&!m.ownCost?' (default)':''}</span></div>
+  <div class="row"><span>Margin <strong class="${m.mg<0?'loss':''}">${m.mg!=null?esc(RM(m.mg))+(m.mgp!=null?' ('+esc(pm(m.mgp))+')':''):'needs revenue and cost'}</strong></span><span class="free">${m.stake!=null&&m.freeKg>0?'Unsold worth ~'+esc(RM(m.stake)):''}</span></div>
+  ${pxBlock(m)}
+  ${f.note?`<p class="note">${esc(f.note)}</p>`:''}
+  <div style="margin-top:8px">${m.rev==null?`<button class="sm pri" data-m="${esc(f.id)}">Add revenue</button> `:''}<button class="sm ghost" data-e="${esc(f.id)}">Edit</button></div></div>`;
+}
+
+/* ---------- 3D aircraft ---------- */
+let P3=null;
+function init3D(){
+  try{
+    if(!window.THREE)return;
+    const T=THREE,box=$('#p3');
+    const rd=new T.WebGLRenderer({antialias:true,alpha:true});
+    rd.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+    box.hidden=false;$('#plane').style.display='none';box.appendChild(rd.domElement);
+    const sc=new T.Scene(),cam=new T.PerspectiveCamera(28,2.3,0.1,100);
+    cam.position.set(6.6,3.6,9);cam.lookAt(0,-0.2,0);
+    sc.add(new T.HemisphereLight(0xffffff,0x555555,0.85));
+    const dl=new T.DirectionalLight(0xffffff,0.95);dl.position.set(4,9,7);sc.add(dl);
+    const g=new T.Group();sc.add(g);
+    const skin=new T.MeshStandardMaterial({color:0xdcdcdc,metalness:.3,roughness:.35,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false});
+    const metal=new T.MeshStandardMaterial({color:0xe6e6e6,metalness:.35,roughness:.45});
+    const dark=new T.MeshStandardMaterial({color:0x2b2b2b,metalness:.4,roughness:.5});
+    const red=new T.MeshStandardMaterial({color:0xe4002b,roughness:.45});
+    const ink=new T.MeshStandardMaterial({color:0x111111,roughness:.6});
+    // fuselage: lathe profile, nose at +x, tail swept up
+    const pts=[];for(let i=0;i<=64;i++){const x=-5+i/64*10;let r=.55;if(x>3.5)r=.55*Math.sqrt(Math.max(0,1-((x-3.5)/1.5)**2));else if(x<-2.4)r=.55-.43*((-2.4-x)/2.6)**1.3;pts.push(new T.Vector2(Math.max(r,.002),x))}
+    const fg=new T.LatheGeometry(pts,48);fg.rotateZ(-Math.PI/2);
+    const pa=fg.attributes.position;for(let i=0;i<pa.count;i++){const x=pa.getX(i);if(x<-2.4)pa.setY(i,pa.getY(i)+.38*((-2.4-x)/2.6)**1.5)}fg.computeVertexNormals();
+    g.add(new T.Mesh(fg,skin));
+    // cockpit windows and cargo door
+    const win=new T.Mesh(new T.BoxGeometry(.32,.09,.62),dark);win.position.set(4.25,.28,0);g.add(win);
+    const door=new T.Mesh(new T.BoxGeometry(1.1,.62,.02),red);door.position.set(2.6,.08,.56);g.add(door);
+    const fl=new T.Mesh(new T.BoxGeometry(6.4,.04,.92),dark);fl.position.set(0,-.36,0);g.add(fl);
+    // flat swept surfaces
+    const surf=(root,tip,span,sweep,th)=>{const sh=new T.Shape();sh.moveTo(0,0);sh.lineTo(-sweep,span);sh.lineTo(-sweep-tip,span);sh.lineTo(-root,0);sh.closePath();return new T.ExtrudeGeometry(sh,{depth:th,bevelEnabled:false})};
+    for(const sd of[1,-1]){
+      const w=surf(2.5,.7,5.3,2.3,.09);w.rotateX(sd*Math.PI/2);const wm=new T.Mesh(w,metal);wm.position.set(1.3,-.3,0);g.add(wm);
+      const e=new T.CylinderGeometry(.3,.26,1.25,28);e.rotateZ(Math.PI/2);const em=new T.Mesh(e,dark);em.position.set(1.55,-.66,sd*1.95);g.add(em);
+      const lip=new T.Mesh(new T.TorusGeometry(.29,.035,10,28),metal);lip.rotation.y=Math.PI/2;lip.position.set(2.18,-.66,sd*1.95);g.add(lip);
+      const h=surf(1.25,.45,1.9,.95,.05);h.rotateX(sd*Math.PI/2);const hm=new T.Mesh(h,metal);hm.position.set(-3.45,.33,0);g.add(hm);
+    }
+    const fs=new T.Shape();fs.moveTo(0,0);fs.lineTo(-1.35,1.75);fs.lineTo(-1.95,1.75);fs.lineTo(-2.25,0);fs.closePath();
+    const fin=new T.Mesh(new T.ExtrudeGeometry(fs,{depth:.06,bevelEnabled:false}),red);fin.position.set(-2.75,.42,-.03);g.add(fin);
+    // cargo positions: solid = booked, red outline = unsold
+    const N=10,step=.6,x0=3.0,bg=new T.BoxGeometry(.52,.6,.78),eg=new T.EdgesGeometry(bg),lm=new T.LineBasicMaterial({color:0xe4002b});
+    const cargo=[];for(let i=0;i<N;i++){const x=x0-i*step;const sol=new T.Mesh(bg,ink);sol.position.set(x,-.03,0);const ol=new T.LineSegments(eg,lm);ol.position.set(x,-.03,0);g.add(sol,ol);cargo.push({x,sol,ol})}
+    function theme(){const c=getComputedStyle(document.body).color;try{ink.color.set(c);const dk=ink.color.getHSL({}).l>.5;skin.opacity=dk?.22:.34;skin.color.set(dk?0x9a9a9a:0xdcdcdc)}catch(e){}}
+    function update(p){const k=Math.max(0,Math.min(100,p))/100*N;cargo.forEach((c,i)=>{const f=Math.max(0,Math.min(1,k-i));c.sol.visible=f>0;c.sol.scale.x=f||1;c.sol.position.x=c.x+.26-.26*(f||1);c.ol.visible=f<1});box.setAttribute('aria-label',`3D freighter: ${Math.round(p)}% of payload booked, ${Math.round(100-p)}% unsold`);theme()}
+    let rot=.5,drag=null,vis=true;const auto=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    box.addEventListener('pointerdown',e=>{drag={x:e.clientX,r:rot}});
+    window.addEventListener('pointermove',e=>{if(drag)rot=drag.r+(e.clientX-drag.x)*.012});
+    window.addEventListener('pointerup',()=>{drag=null});window.addEventListener('pointercancel',()=>{drag=null});
+    const size=()=>{const w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;rd.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<1.8?36:28;cam.updateProjectionMatrix()};
+    const ro3=new ResizeObserver(size);ro3.observe(box);size();
+    const io3=new IntersectionObserver(es=>{vis=es[0].isIntersecting});io3.observe(box);
+    const loop=()=>{if(vis){if(auto&&!drag)rot+=.0035;g.rotation.y=rot;rd.render(sc,cam)}requestAnimationFrame(loop)};
+    new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+    matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',theme);
+    P3={update};theme();loop();
+  }catch(e){P3=null;$('#p3').hidden=true;$('#plane').style.display=''}
+}
+
+/* ---------- dialog ---------- */
+function dialog(title,body,btns){
+  return new Promise(res=>{
+    const d=$('#dlg');$('#dT').textContent=title;$('#dB').innerHTML=body;
+    $('#dF').innerHTML=btns.map((b,i)=>`<button type="button" class="${b.c||''}" data-i="${i}">${esc(b.t)}</button>`).join('');
+    const done=v=>{d.close();res(v)};
+    $('#dF').onclick=e=>{const i=e.target.closest('button')?.dataset.i;if(i==null)return;const b=btns[+i];if(b.check&&!b.check())return;done(b.v)};
+    d.oncancel=e=>{e.preventDefault();done(null)};
+    d.showModal();
+  });
+}
+const confirmBox=(t,msg,yes='Confirm',cls='pri')=>dialog(t,`<p>${msg}</p>`,[{t:'Cancel',v:false,c:'ghost'},{t:yes,v:true,c:cls}]);
+let tT;
+function toast(msg,undo){
+  $('#tMsg').textContent=msg;$('#tUndo').style.display=undo?'':'none';$('#toast').style.display='flex';
+  $('#tUndo').onclick=async()=>{$('#toast').style.display='none';if(undo)await undo()};
+  clearTimeout(tT);tT=setTimeout(()=>$('#toast').style.display='none',7000);
+}
+
+/* ---------- flight form ---------- */
+async function editFlight(id){
+  const f=F.find(x=>x.id===id)||{flight:'',date:ymd(new Date()),route:'',kg:'',m3:'',capKg:'',note:''};
+  const body=`<div class="form" style="margin-top:4px">
+  <label for="fF">Flight number<input id="fF" value="${esc(f.flight)}" autocomplete="off"></label>
+  <label for="fD">Date<input id="fD" type="date" value="${esc(f.date)}"></label>
+  <label for="fR">Route<small>e.g. SIN-HKG</small><input id="fR" value="${esc(f.route)}" autocomplete="off"></label>
+  <label for="fK">Booked weight (kg)<input id="fK" type="number" inputmode="decimal" min="0" value="${esc(f.kg)}"></label>
+  <label for="fV">Booked volume (m³)<small>Optional</small><input id="fV" type="number" inputmode="decimal" min="0" step="0.1" value="${esc(f.m3??'')}"></label>
+  <label for="fC">Payload limit this flight (kg)<small>Blank = ${esc(n0(S.capKg))} kg</small><input id="fC" type="number" inputmode="numeric" min="1" value="${esc(f.capKg||'')}"></label>
+  <label for="fRev">Revenue, total (MYR)<small>Your team's figure for this flight</small><input id="fRev" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(f.revenue??'')}"></label>
+  <label for="fCost">Cost (MYR)<small>${has(S.defCost)?'Blank = default '+esc(RM(+S.defCost)):'Flight operating cost'}</small><input id="fCost" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(f.cost??'')}"></label>
+  <label for="fN" style="grid-column:1/-1">Note<input id="fN" value="${esc(f.note||'')}" autocomplete="off"></label></div><p class="err" id="fErr"></p>`;
+  let out;
+  const ok=await dialog(id?'Edit flight':'Add flight',body,[{t:'Cancel',v:false,c:'ghost'},{t:'Save flight',v:true,c:'pri',check:()=>{
+    const g=k=>$(k).value.trim();
+    const n={flight:g('#fF').toUpperCase().replace(/\s+/g,''),date:g('#fD'),route:g('#fR').toUpperCase(),kg:g('#fK')===''?NaN:+g('#fK'),m3:g('#fV')===''?null:+g('#fV'),capKg:g('#fC')===''?null:+g('#fC'),revenue:g('#fRev')===''?null:+g('#fRev'),cost:g('#fCost')===''?null:+g('#fCost'),note:g('#fN')};
+    const e=[];
+    if(!n.flight)e.push('Enter a flight number.');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(n.date))e.push('Pick a date.');
+    if(!(n.kg>=0))e.push('Enter booked weight in kg (0 if nothing booked).');
+    if(n.m3!=null&&!(n.m3>=0))e.push('Volume must be a number.');
+    if(n.capKg!=null&&!(n.capKg>0))e.push('Payload limit must be above 0.');
+    for(const[k,l]of[['revenue','Revenue'],['cost','Cost']])if(n[k]!=null&&!(n[k]>=0))e.push(l+' must be a number of 0 or more.');
+    $('#fErr').textContent=e.join(' ');
+    if(e.length)return false;
+    n.id=idOf(n);out=n;return true;}}]);
+  if(!ok||!out)return;
+  const clash=F.find(x=>x.id===out.id&&x.id!==id);
+  if(clash&&!await confirmBox('Replace existing flight?',`${esc(out.flight)} on ${esc(fD(out.date))} is already saved with ${esc(n0(clash.kg))} kg booked. Replace it with this entry?`,'Replace','red'))return;
+  try{
+    if(id&&id!==out.id)await delFlight(id);
+    await putFlight(out);render();toast(`${out.flight} saved`);
+  }catch(e){toast('Could not save. Check your connection and try again.')}
+}
+async function quickMoney(id){
+  const f=F.find(x=>x.id===id);if(!f)return;
+  const body=`<p>${esc(f.flight)} · ${esc(fD(f.date))} · ${esc(f.route||'')} · ${esc(n0(f.kg))} kg booked</p><div class="form" style="margin-top:4px">
+  <label for="qRev">Revenue (MYR)<input id="qRev" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(f.revenue??'')}"></label>
+  <label for="qCost">Cost (MYR)<small>${has(S.defCost)?'Blank = default '+esc(RM(+S.defCost)):'Optional'}</small><input id="qCost" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(f.cost??'')}"></label></div><p class="err" id="qErr"></p>`;
+  let rv,cs;
+  const ok=await dialog('Add revenue',body,[{t:'Cancel',v:false,c:'ghost'},{t:'Save',v:true,c:'pri',check:()=>{
+    const a=$('#qRev').value.trim(),c=$('#qCost').value.trim();rv=a===''?null:+a;cs=c===''?null:+c;
+    const e=[];if(rv==null)e.push('Enter the revenue.');else if(!(rv>=0))e.push('Revenue must be 0 or more.');if(cs!=null&&!(cs>=0))e.push('Cost must be 0 or more.');
+    $('#qErr').textContent=e.join(' ');return!e.length}}]);
+  if(!ok)return;
+  const old={...f};
+  try{await putFlight({...f,revenue:rv,cost:cs});render();toast(`${f.flight} revenue saved`,async()=>{await putFlight(old);render()})}catch(e){toast('Could not save. Try again.')}
+}
+async function removeFlight(id){
+  const f=F.find(x=>x.id===id);if(!f)return;
+  if(!await confirmBox('Delete flight?',`Delete ${esc(f.flight)} on ${esc(fD(f.date))} (${esc(n0(f.kg))} kg booked)?`,'Delete','red'))return;
+  try{await delFlight(id);render();toast(`${f.flight} deleted`,async()=>{await putFlight(f);render()})}catch(e){toast('Could not delete. Try again.')}
+}
+
+/* ---------- import ---------- */
+const norm=s=>String(s??'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const AL={
+  flight:['flight','flightno','flightnumber','flt','fltno','flightnum'],
+  date:['date','flightdate','departuredate','depdate','std','etd','departure'],
+  route:['route','sector','routing','leg'],
+  orig:['origin','from','dep','departureairport','org'],
+  dest:['destination','to','arr','dest','arrivalairport'],
+  kg:['bookedkg','kg','weight','weightkg','grosskg','grossweight','bookedweight','booked','actualkg','bookedgrossweight'],
+  t:['bookedt','tonnes','tons','ton','weightt','bookedtonnes','weighttonnes'],
+  m3:['bookedm3','m3','volume','volumem3','cbm','bookedvolume','bookedcbm'],
+  cap:['capacitykg','capkg','payloadkg','maxkg','capacity','payloadlimit','payload'],
+  note:['notes','note','remarks','remark','comment','comments'],
+  rev:['revenue','revenuemyr','totalrevenue','bookedrevenue','revenuerm','sales','salesmyr','income'],
+  cost:['cost','costmyr','totalcost','flightcost','operatingcost','costrm','tripcost'],
+  cur:['currency','cur','ccy']
+};
+function mapHead(row){
+  const m={};row.forEach((h,i)=>{const k=norm(h);for(const a in AL)if(m[a]==null&&AL[a].includes(k))m[a]=i});return m;
+}
+function pNum(v){
+  if(typeof v==='number')return isFinite(v)?v:NaN;
+  const s=String(v??'').trim();if(!s)return null;
+  const c=s.replace(/,/g,'').replace(/^(myr|rm)\s*/i,'').replace(/\s*(myr|rm)$/i,'').replace(/\s*(kgs?|kilograms?|m3|m³|cbm|t|tonnes?)\.?\s*$/i,'').trim();
+  return /^-?\d+(\.\d+)?$/.test(c)?+c:NaN;
+}
+function okD(y,mo,d){const t=new Date(y,mo-1,d);return t.getFullYear()===y&&t.getMonth()===mo-1&&t.getDate()===d?{d:`${y}-${pad(mo)}-${pad(d)}`}:{}}
+function pDate(v){
+  if(v instanceof Date&&!isNaN(v))return{d:ymd(new Date(v.getTime()+432e5))};
+  if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return okD(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate())}
+  const s=String(v??'').trim();if(!s)return{};
+  let m;
+  if(m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})\b/))return okD(+m[1],+m[2],+m[3]);
+  if(m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2}|\d{4})$/)){let y=+m[3];if(y<100)y+=2000;const a=+m[1],b=+m[2];const r=okD(y,b,a);if(r.d&&a<=12&&b<=12&&a!==b)r.warn=`“${s}” read as day/month: ${fD(r.d)}`;return r}
+  const mi=t=>MON.findIndex(x=>x.toLowerCase()===t.slice(0,3).toLowerCase())+1;
+  if(m=s.match(/^(\d{1,2})[-\s]?([A-Za-z]{3,9})[-\s,]*(\d{2}|\d{4})$/)){let y=+m[3];if(y<100)y+=2000;return mi(m[2])?okD(y,mi(m[2]),+m[1]):{}}
+  if(m=s.match(/^([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})$/))return mi(m[1])?okD(+m[3],mi(m[1]),+m[2]):{};
+  return{};
+}
+function analyse(aoa){
+  let hi=-1,map=null;
+  for(let i=0;i<Math.min(aoa.length,15);i++){const m=mapHead(aoa[i]||[]);if(m.flight!=null&&m.date!=null&&(m.kg!=null||m.t!=null)){hi=i;map=m;break}}
+  if(hi<0)return{fatal:'Could not find the column headings. The file needs at least: flight number, date and booked weight (kg). Download the blank template to see the layout.'};
+  const out=[],seen={};
+  for(let r=hi+1;r<aoa.length;r++){
+    const row=aoa[r]||[];if(!row.some(c=>String(c??'').trim()!==''))continue;
+    const g=k=>map[k]!=null?row[map[k]]:'';
+    const e=[],w=[];
+    const flight=String(g('flight')??'').toUpperCase().replace(/\s+/g,'');
+    if(!flight)e.push('No flight number');
+    const dd=pDate(g('date'));if(!dd.d)e.push(String(g('date')??'').trim()?`Date “${String(g('date')).trim()}” not recognised`:'No date');if(dd.warn)w.push(dd.warn);
+    let kg=map.kg!=null?pNum(g('kg')):null;
+    if(kg==null&&map.t!=null){const t=pNum(g('t'));kg=t==null?null:t*1000}
+    if(kg==null)e.push('No booked weight');else if(isNaN(kg))e.push(`Weight “${String(g(map.kg!=null?'kg':'t')).trim()}” is not a number`);else if(kg<0)e.push('Negative weight');
+    else if(kg>0&&kg<=25&&map.kg!=null)w.push(`Only ${kg} kg booked: was this meant to be tonnes?`);
+    let m3=map.m3!=null?pNum(g('m3')):null;if(m3!=null&&(isNaN(m3)||m3<0)){w.push('Volume not readable, left blank');m3=null}
+    let cap=map.cap!=null?pNum(g('cap')):null;if(cap!=null&&(isNaN(cap)||cap<=0)){w.push('Capacity not readable, default used');cap=null}
+    let route=String(g('route')??'').trim().toUpperCase();
+    if(!route&&(map.orig!=null||map.dest!=null))route=[g('orig'),g('dest')].map(x=>String(x??'').trim().toUpperCase()).filter(Boolean).join('-');
+    const money={};
+    const cur=map.cur!=null?String(g('cur')??'').trim().toUpperCase():'';
+    const curOk=!cur||cur==='MYR'||cur==='RM';
+    for(const[k,a,l]of[['revenue','rev','Revenue'],['cost','cost','Cost']]){if(map[a]==null)continue;let v=pNum(g(a));if(v!=null&&(isNaN(v)||v<0)){w.push(`${l} “${String(g(a)).trim()}” not readable, left blank`);v=null}money[k]=v}
+    if(!curOk&&(money.revenue!=null||money.cost!=null)){w.push(`Currency ${cur} is not MYR: revenue and cost left blank (no conversion)`);money.revenue=money.cost=null}
+    const f={flight,date:dd.d||'',route,kg,m3,capKg:cap,...money,note:String(g('note')??'').trim()};
+    if(!e.length){
+      f.id=idOf(f);
+      const ck=cap||S.capKg;if(kg>ck)w.push(`Booked ${n0(kg)} kg is over the ${n0(ck)} kg limit`);
+      if(m3!=null&&S.capM3&&m3>S.capM3)w.push(`Volume over the ${n1(S.capM3)} m³ limit`);
+      if(seen[f.id]!=null){out[seen[f.id]].e.push('Repeated later in the file: later row used');}
+      seen[f.id]=out.length;
+      const ex=F.find(x=>x.id===f.id);if(ex)w.push(`Replaces saved entry (${n0(ex.kg)} kg)`);
+    }
+    out.push({r:r+1,f,e,w});
+  }
+  return{rows:out};
+}
+async function importFile(file){
+  $('#file').value='';
+  if(!window.XLSX)return toast('The spreadsheet reader did not load. Check your connection and reload.');
+  let aoa;
+  try{
+    const buf=await file.arrayBuffer();const csv=/\.csv$/i.test(file.name);
+    const wb=XLSX.read(buf,{type:'array',cellDates:true,raw:csv});
+    aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:true});
+  }catch(e){return dialog('Could not read that file',`<p>${esc(file.name)} could not be opened. Save it as .xlsx or .csv and try again.</p>`,[{t:'OK',v:1,c:'pri'}])}
+  const a=analyse(aoa);
+  if(a.fatal)return dialog('Columns not found',`<p>${esc(a.fatal)}</p>`,[{t:'OK',v:1,c:'pri'}]);
+  const good=a.rows.filter(x=>!x.e.length),bad=a.rows.filter(x=>x.e.length),warn=good.filter(x=>x.w.length);
+  if(!a.rows.length)return dialog('No rows found','<p>The file has headings but no flight rows.</p>',[{t:'OK',v:1,c:'pri'}]);
+  const body=`<p><strong>${a.rows.length} rows read from ${esc(file.name)}.</strong> ${good.length} ready to import, ${warn.length} of them need a look. ${bad.length} will be skipped.</p>
+  <p class="note">Dates written as 03/04 are read as day/month. Rows with missing or unreadable data are skipped, never guessed.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Row</th><th>Flight</th><th>Date</th><th class="n">kg</th><th>Status</th></tr></thead><tbody>${
+  a.rows.map(x=>`<tr><td>${x.r}</td><td>${esc(x.f.flight||'–')}</td><td>${x.f.date?esc(fD(x.f.date)):'–'}</td><td class="n">${typeof x.f.kg==='number'&&!isNaN(x.f.kg)?esc(n0(x.f.kg)):'–'}</td><td>${x.e.length?`<span class="err">Skipped: ${esc(x.e.join('; '))}</span>`:x.w.length?`<span class="warn">Check: ${esc(x.w.join('; '))}</span>`:'OK'}</td></tr>`).join('')}</tbody></table></div>`;
+  if(!good.length)return dialog('Nothing to import',body,[{t:'Close',v:0,c:'pri'}]);
+  const go=await dialog('Check before importing',body,[{t:'Cancel',v:false,c:'ghost'},{t:`Import ${good.length} flight${good.length>1?'s':''}`,v:true,c:'pri'}]);
+  if(!go)return;
+  let n=0;
+  try{for(const x of good){await putFlight(x.f);n++;if(n%5===0)status(`Saving ${n} of ${good.length}…`)}}
+  catch(e){toast(`Stopped after ${n} flights: could not save. Try again.`)}
+  status(db?'Saved for everyone with access':'Saved on this device only');
+  render();toast(`${n} flight${n>1?'s':''} imported`);
+}
+
+/* ---------- report ---------- */
+function reportData(){
+  const t=ymd(new Date());
+  const list=sorted(F.filter(f=>f.date>=t&&f.date<addD(t,S.horizon)));
+  return{list,s:summary(list),label:`next ${S.horizon} days (${fD(t)} to ${fD(addD(t,S.horizon-1))})`};
+}
+function reportText(){
+  const{list,s,label}=reportData();
+  const L=[`FLIGHT PLANNING - unsold space, ${label}`,`Aircraft: 737-800 Freighter, ${n0(S.capKg)} kg per flight${S.capM3?`, ${n1(S.capM3)} m3`:''}`];
+  if(!s.n){L.push('No flights recorded in this window.');return L.join('\n')}
+  L.push(`Booked ${n0(s.kg)} of ${n0(s.cap)} kg (${pc(s.pct)} utilised). Unsold: ${n0(s.free)} kg (${pc(100-s.pct)}) across ${s.n} flights.`);
+  if(s.over.length)L.push(`Overbooked, check: ${s.over.map(f=>f.flight+' '+fD(f.date)).join('; ')}`);
+  if(s.vn)L.push(`Volume: ${n1(s.vu)} of ${n1(s.vc)} m3 used, ${n1(s.vc-s.vu)} m3 free.`);
+  if(s.rn||s.cn)L.push(`Revenue ${RM(s.rev)} (${s.rn} flights), cost ${RM(s.cost)} (${s.cn} flights).`+(s.mn?` Margin ${RM(s.mg)}${s.mgp!=null?' ('+pm(s.mgp)+')':''} on ${s.mn} flights with both.`:''));
+  if(s.sn)L.push(`Unsold space worth about ${RM(s.stake)} if sold at current rates.`);
+  if(s.tR||s.tC)L.push(s.tNeed<=0?`TARGET RATE: ${s.tmv}% margin already reached.`:s.tRate!=null?`TARGET RATE for the balance ${n0(s.tK)} kg: ${RMr(s.tRate)}/kg (${s.tmv}% margin, ${RM(s.tNeed)} more revenue needed${s.beRate!=null?`; break-even ${RMr(s.beRate)}/kg`:''}).`:`TARGET RATE: no balance space left; ${RM(s.tNeed)} short of ${s.tmv}% margin.`);
+  L.push(`Sell rates: quote = your current average or the target rate if higher; floor covers the MYR cost per flight; target gives ${S.tm??15}% margin, assuming ${S.sell??100}% of free space sells.`);
+  L.push('',s.below.length?`Flights below ${S.target}% full:`:`All flights at or above ${S.target}% full.`);
+  for(const f of s.below){const m=M(f);L.push(`- ${fD(f.date)}  ${f.flight}  ${f.route||''}  ${n0(m.freeKg)} kg free${m.freeM3!=null?`, ${n1(m.freeM3)} m3 free`:''}  (${pc(m.fill)} full${m.lim==='volume'?' by volume':''})${m.stake!=null?`  worth ~${RM(m.stake)}`:''}${m.mg!=null?`  margin now ${RM(m.mg)}`:''}${m.px&&m.px.sug!=null?`\n    ${m.px.met?`Target met; quote ${RMr(m.px.sug)}/kg`:`TARGET RATE ${RMr(m.px.tr)}/kg for the balance ${n0(m.px.sellKg)} kg (quote ${RMr(m.px.sug)}/kg, ${m.px.be>0?`floor ${RMr(m.px.be)}/kg`:'cost already covered'})`}`:''}`)}
+  return L.join('\n');
+}
+async function pdf(){
+  if(!window.jspdf)return toast('The PDF maker did not load. Use Copy report text instead.');
+  const{list,s,label}=reportData();
+  const{jsPDF}=window.jspdf;const d=new jsPDF({unit:'pt',format:'a4'});
+  const W=d.internal.pageSize.getWidth();
+  d.setFillColor(11,11,11);d.rect(0,0,W,10,'F');
+  d.setFont('helvetica','bold');d.setFontSize(22);d.text('Flight Planning',40,50);
+  d.setFontSize(12);d.setFont('helvetica','normal');d.text(`Daily unsold-space report, ${label}`,40,70);
+  const now=new Date(),tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'local time';
+  d.setTextColor(95);d.setFontSize(9);d.text(d.splitTextToSize(`Generated ${fD(ymd(now))} ${pad(now.getHours())}:${pad(now.getMinutes())} (${tz}). 737-800 Freighter, ${n0(S.capKg)} kg payload per flight${S.capM3?`, ${n1(S.capM3)} m3 usable volume`:''}. Fill target ${S.target}%. Sell rates: floor = break-even on cost, target = ${S.tm??15}% margin, assuming ${S.sell??100}% of free space sells; floor 0.00 = cost already covered. Quote = current average, or the target rate if higher. "vol" = volume fills first.`,W-80),40,86);
+  d.setTextColor(0);
+  let y=132;
+  if(s.n){
+    d.setFont('helvetica','bold');d.setFontSize(40);d.text(pc(s.pct),40,y+10);d.setTextColor(228,0,43);d.text(pc(100-s.pct),220,y+10);d.setTextColor(0);
+    d.setFontSize(10);d.setFont('helvetica','normal');d.text(`Utilised: ${n0(s.kg)} of ${n0(s.cap)} kg`,40,y+28);d.text(`Unutilised, to sell: ${n0(s.free)} kg`,220,y+28);
+    const bx=40,bw=W-80;y+=44;d.setFillColor(235);d.rect(bx,y,bw,12,'F');d.setFillColor(11,11,11);d.rect(bx,y,bw*Math.min(1,s.pct/100),12,'F');
+    y+=30;
+    if(s.over.length){d.setTextColor(228,0,43);d.text(`Overbooked, check with load control: ${s.over.map(f=>f.flight+' '+fD(f.date)).join('; ')}`,40,y);d.setTextColor(0);y+=18}
+    if(s.vn){d.text(`Volume: ${n1(s.vu)} of ${n1(s.vc)} m3 used (${pc(s.vu/s.vc*100)}), ${n1(s.vc-s.vu)} m3 free.`,40,y);y+=18}
+    if(s.rn||s.cn){d.text(`Revenue ${RM(s.rev)} (${s.rn} flights)   Cost ${RM(s.cost)} (${s.cn} flights)`+(s.mn?`   Margin ${RM(s.mg)}${s.mgp!=null?' ('+pm(s.mgp)+')':''} on ${s.mn} flights`:''),40,y);y+=16}
+    if(s.sn){d.text(`Unsold space worth about ${RM(s.stake)} at current rates`,40,y);y+=16}
+    if(s.tR||s.tC){d.setFont('helvetica','bold');d.setFontSize(14);d.setTextColor(228,0,43);d.text(s.tNeed<=0?`Target rate: ${s.tmv}% margin already reached`:s.tRate!=null?`Target rate for the balance ${n0(s.tK)} kg: ${RMr(s.tRate)}/kg`:`Target rate: no balance space left`,40,y+4);d.setFontSize(10);d.setFont('helvetica','normal');if(s.tNeed>0){d.text(`${s.tmv}% margin needs ${RM(s.tNeed)} more revenue${s.beRate!=null?`; break-even ${RMr(s.beRate)}/kg`:'; cost already covered'}.`,40,y+18);y+=6}d.setTextColor(0);y+=26}
+    d.setFont('helvetica','bold');d.setFontSize(13);d.text(s.below.length?`Flights to sell: ${s.below.length} below ${S.target}% full`:`All ${s.n} flights at or above ${S.target}% full`,40,y+10);y+=20;
+    const head=[['Date','Flight','Route','Free kg',...(S.capM3?['Free m3']:[]),'Fill','Revenue MYR','Margin MYR','Floor /kg','Target /kg','Quote /kg','Unsold worth']];
+    const fS=x=>fD(x).slice(0,10);
+    const row=f=>{const m=M(f);return[fS(f.date),f.flight,f.route||'-',n0(m.freeKg),...(S.capM3?[m.freeM3!=null?n1(m.freeM3):'-']:[]),pc(m.fill)+(m.lim==='volume'?' vol':'')+(m.over?' OVER':''),m.rev!=null?n0(m.rev):'-',m.mg!=null?n0(m.mg)+(m.mgp!=null?' ('+pm(m.mgp)+')':''):'-',m.px?(Math.round(m.px.be*100)/100).toFixed(2):'-',m.px?(m.px.met?'Met':(Math.round(m.px.tr*100)/100).toFixed(2)):'-',m.px&&m.px.sug!=null?(Math.round(m.px.sug*100)/100).toFixed(2):'-',m.stake!=null&&m.freeKg>0?n0(m.stake):'-']};
+    const st={styles:{fontSize:8,cellPadding:4},headStyles:{fillColor:[11,11,11]},margin:{left:40,right:40}};
+    if(s.below.length){d.autoTable({...st,startY:y,head,body:s.below.map(row),didParseCell:c=>{if(c.section==='body'&&['Free kg','Target /kg'].includes(head[0][c.column.index])){c.cell.styles.textColor=[228,0,43];c.cell.styles.fontStyle='bold'}}});y=d.lastAutoTable.finalY+24}
+    d.setFont('helvetica','bold');d.setFontSize(13);d.text('All flights in the window',40,y);
+    d.autoTable({...st,startY:y+8,head,body:list.map(row),didParseCell:c=>{if(c.section==='body'&&head[0][c.column.index]==='Target /kg'){c.cell.styles.textColor=[228,0,43];c.cell.styles.fontStyle='bold'}}});
+  } else {d.setFontSize(12);d.text('No flights recorded in this window.',40,y)}
+  const pages=d.getNumberOfPages();
+  for(let i=1;i<=pages;i++){d.setPage(i);d.setFontSize(8);d.setTextColor(120);d.text('Based on booked weight, volume, revenue and cost entered in Flight Planning (MYR). Confirm final payload with load control.',40,d.internal.pageSize.getHeight()-24)}
+  const blob=d.output('blob'),name=`flight-planning-${ymd(now)}.pdf`;
+  if(!downloads)return dialog('Download not available here','<p>This view cannot save files. Open the app on claude.ai in a browser to download the PDF, or use Copy report text.</p>',[{t:'OK',v:1,c:'pri'}]);
+  try{await downloads.save({filename:name,data:blob})}catch(e){if(e?.code!=='declined')toast(e?.code==='host_unavailable'?'This app cannot save files. Open it in a browser.':'Could not save the PDF. Try again.')}
+}
+async function copyReport(){
+  const t=reportText();
+  try{await navigator.clipboard.writeText(t);toast('Report copied, ready to paste')}
+  catch(e){dialog('Copy the report',`<textarea id="rt" readonly>${esc(t)}</textarea>`,[{t:'Done',v:1,c:'pri'}]);setTimeout(()=>{const a=$('#rt');a&&a.select()},50)}
+}
+
+/* ---------- settings ---------- */
+function fillSettings(){$('#sCapKg').value=S.capKg;$('#sCapM3').value=S.capM3??'';$('#sTarget').value=S.target;$('#sHorizon').value=S.horizon;$('#sCost').value=S.defCost??'';$('#sRate').value=S.fbRate??'';$('#sTm').value=S.tm??15;$('#sSell').value=S.sell??100}
+async function saveSettings(){
+  const ck=+$('#sCapKg').value,cvRaw=$('#sCapM3').value.trim(),cv=cvRaw===''?null:+cvRaw,tg=+$('#sTarget').value,hz=+$('#sHorizon').value,dcR=$('#sCost').value.trim(),dc=dcR===''?null:+dcR,frR=$('#sRate').value.trim(),fr=frR===''?null:+frR,tmv=+$('#sTm').value,sl=+$('#sSell').value;
+  const e=[];if(!(ck>0))e.push('Payload capacity must be above 0.');if(cv!=null&&!(cv>0))e.push('Volume must be above 0, or blank.');if(!(tg>=1&&tg<=100))e.push('Fill target must be 1 to 100.');if(!(hz>=1&&hz<=60))e.push('Report window must be 1 to 60 days.');if(dc!=null&&!(dc>=0))e.push('Default cost must be 0 or more, or blank.');if(fr!=null&&!(fr>=0))e.push('Fallback rate must be 0 or more, or blank.');if(!(tmv>=0&&tmv<=95))e.push('Target margin must be 0 to 95%.');if(!(sl>=1&&sl<=100))e.push('Expected to sell must be 1 to 100%.');
+  if(e.length)return dialog('Check settings',`<p>${esc(e.join(' '))}</p>`,[{t:'OK',v:1,c:'pri'}]);
+  const ch=[];if(ck!==S.capKg)ch.push(`payload ${n0(S.capKg)} → ${n0(ck)} kg`);if(cv!==S.capM3)ch.push(`volume ${S.capM3?n1(S.capM3)+' m³':'not set'} → ${cv?n1(cv)+' m³':'not set'}`);if(tg!==S.target)ch.push(`target ${S.target}% → ${tg}%`);if(hz!==S.horizon)ch.push(`window ${S.horizon} → ${hz} days`);if(dc!==(S.defCost??null))ch.push(`default cost ${has(S.defCost)?RM(+S.defCost):'not set'} → ${dc!=null?RM(dc):'not set'}`);if(fr!==(S.fbRate??null))ch.push(`fallback rate ${has(S.fbRate)?RMr(+S.fbRate):'not set'} → ${fr!=null?RMr(fr):'not set'} per kg`);if(tmv!==(S.tm??15))ch.push(`target margin ${S.tm??15}% → ${tmv}%`);if(sl!==(S.sell??100))ch.push(`expected to sell ${S.sell??100}% → ${sl}% of free space`);
+  if(!ch.length)return toast('No changes to save');
+  if(!await confirmBox('Change settings?',`${esc(ch.join('; '))}. This recalculates every flight's figures.`,'Save settings'))return fillSettings();
+  const old={...S};S={...S,capKg:ck,capM3:cv,target:tg,horizon:hz,defCost:dc,fbRate:fr,tm:tmv,sell:sl};
+  try{await putSettings();render();toast('Settings saved',async()=>{S=old;await putSettings();fillSettings();render()})}catch(err){S=old;fillSettings();toast('Could not save settings.')}
+}
+async function template(){
+  const csv='flight_no,date,route,booked_kg,booked_m3,capacity_kg,revenue_myr,cost_myr,notes\nXX101,16/12/2026,SIN-HKG,15200,62,,79040,75000,\n';
+  if(!downloads)return dialog('Template layout',`<p>Copy this into a spreadsheet. All columns after booked_kg are optional. Money is in MYR.</p><textarea readonly>${esc(csv)}</textarea>`,[{t:'Done',v:1,c:'pri'}]);
+  try{await downloads.save({filename:'flight-planning-template.csv',data:csv})}catch(e){}
+}
+
+/* ---------- sample ---------- */
+async function sample(){
+  if(!await confirmBox('Load sample flights?','This adds 8 test flights marked TST over the next 10 days, so you can try the app. Delete them afterwards from the flight list.','Load sample'))return;
+  const t=ymd(new Date());
+  const D=[[0,'TST101','SIN-HKG',17850,118,5.2],[1,'TST203','SIN-BKK',9400,71,4.6],[2,'TST101','SIN-HKG',20100,126,5.1],[3,'TST305','SIN-CGK',12600,88,4.9],[4,'TST407','SIN-PEN',6300,39,3.8],[5,'TST101','SIN-HKG',14700,131,5.3],[6,'TST203','SIN-BKK',18900,104,4.5],[8,'TST305','SIN-CGK',11000,76,4.8]];
+  for(const[o,fl,r,kg,m3,rt] of D){const f={flight:fl,date:addD(t,o),route:r,kg,m3,capKg:null,revenue:Math.round(kg*rt),cost:null,note:'Sample data'};f.id=idOf(f);await putFlight(f)}
+  render();toast('8 sample flights loaded');
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.p){period=b.dataset.p;render()}
+  else if(b.dataset.e)editFlight(b.dataset.e);
+  else if(b.dataset.d)removeFlight(b.dataset.d);
+  else if(b.dataset.m)quickMoney(b.dataset.m);
+  else if(b.dataset.a==='upload')$('#file').click();
+  else if(b.dataset.a==='add')editFlight(null);
+  else if(b.dataset.a==='sample')sample();
+});
+$('#bUpload').onclick=()=>$('#file').click();
+$('#bAdd').onclick=()=>editFlight(null);
+$('#bPdf').onclick=pdf;
+$('#bCopy').onclick=copyReport;
+$('#bSave').onclick=saveSettings;
+$('#bTpl').onclick=template;
+$('#sform').onsubmit=e=>{e.preventDefault();saveSettings()};
+$('#file').onchange=e=>{const f=e.target.files[0];if(f)importFile(f)};
+$('#q').oninput=e=>{q=e.target.value;render()};
+
+/* ---------- boot ---------- */
+function local(){F=lget(LK,[]);S={...DEF,...lget(LS,{})};ready=true;status('Saved on this device only');fillSettings();render()}
+init3D();fillSettings();render();
+if(!window.claude?.use){local()}
+else{
+  const slow=setTimeout(()=>status('Still connecting to saved data…'),10000);
+  claude.use('downloads').then(d=>{downloads=d}).catch(()=>{});
+  claude.use('db').then(d=>{
+    if(!d){clearTimeout(slow);return local()}
+    db=d;
+    db.doc('settings/main').onSnapshot(s=>{if(s.exists){S={...DEF,...s.data()};fillSettings();render()}},()=>{});
+    db.collection('flights').onSnapshot(s=>{
+      clearTimeout(slow);F=s.docs.map(x=>({...x.data(),id:x.id}));ready=true;
+      status(s.metadata?.fromCache?'Showing saved copy, syncing…':'Saved for everyone with access');render();
+    },()=>{clearTimeout(slow);status('Could not load saved flights. Reload to try again.')});
+  }).catch(()=>{clearTimeout(slow);local()});
+}
+}
+</script>
+</body>
+</html>

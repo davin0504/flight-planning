@@ -205,8 +205,11 @@ const RM=v=>v==null?'–':(v<0?'-':'')+'MYR '+n0(Math.abs(v));
 const pm=v=>(Math.round(v*10)/10).toFixed(1)+'%';
 const RMr=v=>'MYR '+(Math.round(v*100)/100).toFixed(2);
 const LK='su-flights',LS='su-settings';
-const lget=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
-const lset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+/* Mac app: storage, saving and copying go through the native wrapper when present */
+const NB=window.webkit?.messageHandlers,NS=NB?.store&&window.__nativeStore&&typeof window.__nativeStore==='object'?window.__nativeStore:null;
+const lget=(k,d)=>{if(NS)return NS[k]??d;try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const lset=(k,v)=>{if(NS){NS[k]=v;try{NB.store.postMessage(JSON.stringify(NS))}catch(e){}return}try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const nativeSave=NB?.save?{save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]);const u8=new Uint8Array(await b.arrayBuffer());let bin='';for(let i=0;i<u8.length;i+=32768)bin+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));NB.save.postMessage({filename,b64:btoa(bin)});return{status:'saved'}}}:null;
 let S={...DEF},F=[],db=null,ready=false,period='next',q='',downloads=null,lastDel=null;
 
 /* ---------- storage ---------- */
@@ -630,7 +633,7 @@ async function pdf(){
 }
 async function copyReport(){
   const t=reportText();
-  try{await navigator.clipboard.writeText(t);toast('Report copied, ready to paste')}
+  try{if(NB?.copy){NB.copy.postMessage(t)}else{await navigator.clipboard.writeText(t)}toast('Report copied, ready to paste')}
   catch(e){dialog('Copy the report',`<textarea id="rt" readonly>${esc(t)}</textarea>`,[{t:'Done',v:1,c:'pri'}]);setTimeout(()=>{const a=$('#rt');a&&a.select()},50)}
 }
 
@@ -708,7 +711,7 @@ async function initDesktop(){
 }
 
 /* ---------- boot ---------- */
-function local(){F=lget(LK,[]);S={...DEF,...lget(LS,{})};ready=true;status('Saved on this device only');fillSettings();render()}
+function local(){F=lget(LK,[]);S={...DEF,...lget(LS,{})};ready=true;status(NS?'Saved on this Mac':'Saved on this device only');if(nativeSave)downloads=nativeSave;fillSettings();render()}
 init3D();fillSettings();render();
 if(!window.claude?.use){local()}
 else{

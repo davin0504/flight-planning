@@ -5,6 +5,13 @@
 
 Open the app: https://claude.ai/artifact/FE3ydwxLpCX3i3tVcxKdkh (works on phone and desktop; it is private to you until you share it).
 
+## Mac app (works without Claude)
+`Flight Planning.app` is a real Mac app with everything packed inside. It is installed in Applications, with a shortcut on the Desktop.
+- Its data is kept on this Mac only, in `~/Library/Application Support/Flight Planning/data.json`. It does **not** sync with the live app on claude.ai, the iPhone or Android. Back that file up if the data matters.
+- Download PDF and Upload bookings use the normal Mac Save and Open windows. Copy report text goes straight to the clipboard.
+- To rebuild after a change to `index.html`: run `mac-app/build.sh` (needs only Apple's Command Line Tools), then copy `dist/Flight Planning.app` into Applications.
+- It is signed for this Mac only. To install it on another Mac, build it there, or right-click the app and choose **Open** the first time.
+
 ## Install as an app on Mac, iPhone and Android
 Both use your Claude sign-in and show the same live flights, revenue and settings.
 

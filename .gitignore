@@ -3,3 +3,4 @@ node_modules/
 # Daily reports contain live booking and revenue data: keep them off GitHub
 reports/
 .DS_Store
+dist/
